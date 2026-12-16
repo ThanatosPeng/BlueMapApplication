@@ -7,7 +7,7 @@
 ## 快速开始
 
 ```bash
-nvm use 20.20.2          # 需要 Node ≥ 20.19，默认的 v18 跑不动 Vite 8
+nvm use                   # 仓库带 .nvmrc（20.20.2）；等价于 nvm use 20.20.2。需要 Node ≥ 20.19，v18 跑不动 Vite 8
 npm install --legacy-peer-deps
 npm run dev              # 浏览器：http://localhost:5178/
 ```

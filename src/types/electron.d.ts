@@ -23,6 +23,11 @@ declare global {
     /** Electron 预加载脚本注入；浏览器里为 undefined */
     bluemap?: {
       platform: string;
+      /** 运行 Node.js 代码（验证会话用） */
+      runCode?: (payload: {
+        language?: string;
+        code: string;
+      }) => Promise<{ ok: boolean; exitCode: number | null; output: string; timedOut?: boolean }>;
       aiRequest: (payload: {
         url: string;
         headers?: Record<string, string>;

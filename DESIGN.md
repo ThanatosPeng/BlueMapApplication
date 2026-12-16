@@ -512,6 +512,39 @@ level = floor(sqrt(xp / 50)) + 1
 
 **为什么证据要存题目和回答，而不是一个分数**：分数会过期、会失真；题目和回答是你三个月后回看时唯一能判断"当时到底懂没懂"的东西。
 
+### 5.12 验证会话（v0.3，核心）
+
+旧的「AI 出 3 道题 → 判分」已从界面移除。掌握度现在**只由验证会话**决定。
+
+**一次验证的流程**
+
+```
+选中节点 → 「开始验证」
+  → AI 现场生成：kind（code | theory）、2-4 条可判标准、一道实战题、可选起始代码
+  → 代码类：写 Node.js 单文件 → 「运行代码」（Electron 主进程在临时目录执行，15 秒超时）
+           → 「下一步：讲清思路」→ AI 看代码与运行结果，现场追问 2-3 个「为什么」
+           → 「提交判定」→ AI 按标准逐条判
+  → 理论类：写解释 → 「提交判定」
+  → 结果：
+       代码类必须「写出可运行代码」+「讲得清」同时满足才 passed；
+       理论类只需「讲得清」；
+  → 写入 NodeState.verifications（保留最近 20 次）
+  → 通过：mastery = max(现, 4)，点亮，按 scheduleAfterLight 安排复验
+     未通过：mastery = min(现, 3)，明天复验；并显示「缺什么 / 该回看哪段」
+```
+
+**数据**（`src/domain/types.ts`）：`VerificationRecord { id, at, nodeId, task, code?, answer?, run?, questions, verdict }`；`task.kind` 为 `code | theory`；`verdict.criteria[]` 逐条 `{text, pass, note}`，`missing` 写补救路径。
+
+**草稿自动保存**：题目、代码、运行结果、回答、追问都以 `NodeState.verificationDraft` 存在进度里（随进度自动落盘）。再次打开「开始验证」→ 有草稿就恢复同一道题；「未通过」后草稿保留（`lastVerdict`），点「再试一次（同一道题）」继续；**通过后草稿清空**，下次生成新题。历史记录可点「查看」只读回放（题目/标准/代码/运行结果/问答/逐条判定）。
+
+**弹窗关闭规则**：`closable={false}`、`keyboard={false}`、`maskClosable={false}`；同时抽屉在验证打开期间也禁用 Esc / 遮罩关闭（`maskClosable={!verifyOpen}`、`keyboard={!verifyOpen}`），否则抽屉被关会连带卸载弹窗。只能通过底部的「完成」「关闭」「放弃（带二次确认）」离开。弹窗打开期间 `body.overflow = hidden`，内容在 Modal body 内部滚动（max-height 60vh）。
+
+**AI 调用**（`src/ai/verify.ts`）：三次 `chat/completions` —— 出题、追问、判定；全部要求纯 JSON，解析器容忍代码块包裹。判定规则写死在提示里：passed 必须所有标准都 pass。
+
+**代码运行**（`electron/run-node.cjs` + `run:code` IPC）：临时目录（`%TEMP%` 不可写时回退到应用数据目录）、最小环境变量、15 秒超时强杀、输出截断 20KB。这是「护栏」不是安全沙箱。
+
+**入口**：节点抽屉「开始验证」→ `VerifyModal`。旧的 `QuizModal` 已删除；store 里遗留的 quiz 相关动作暂未清理。
+
 ---
 
 ## 6. 数据模型

@@ -241,6 +241,23 @@ ipcMain.handle("ai:request", async (_event, payload) => {
   }
 });
 
+/** 验证会话：在临时目录里跑学习者提交的 Node.js 代码（限时、独立环境） */
+const { runNodeCode } = require("./run-node.cjs");
+
+ipcMain.handle("run:code", async (_event, payload) => {
+  const result = await runNodeCode({
+    ...(payload || {}),
+    // 受限环境里 %TEMP% 可能不可写：用它作为回退目录
+    workRoot: app.getPath("userData"),
+  });
+  try {
+    appendLog(`RUN node ok=${result.ok} exit=${result.exitCode} timedOut=${Boolean(result.timedOut)}`);
+  } catch {
+    /* 日志失败不影响运行结果 */
+  }
+  return result;
+});
+
 /** 本地数据：启动时读一次，之后读写都在内存，防抖落盘 */
 ipcMain.handle("store:load", () => {
   const s = store ?? bootStore();

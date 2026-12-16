@@ -6,6 +6,8 @@
 
 ## 一、环境前置（重要）
 
+> Node 版本预检：.nvmrc（20.20.2）+ 所有 npm 脚本的 pre 钩子会先跑 scripts/check-node.cjs。Node < 20.19 时会直接提示「nvm use 20.20.2」，不再抛 styleText 这种难懂的报错。package.json 也加了 engines.node >= 20.19。
+
 | 项 | 值 |
 | --- | --- |
 | Node | **v20.20.2**（`nvm use 20.20.2`）。默认的 v18 跑不动 Vite 8；v16 也不在支持范围。**终端重启后 nvm 会退回 18**，报 `styleText` / Vite 版本错时先切回来 |
@@ -65,6 +67,9 @@
 | **作品/仓库 AI 评估** | `ai/artifactReview.ts` + `ArtifactModal` | ✅ 关联作品可贴 README/关键代码 → 点「评估」由 AI 打分并给点评，结果存进 `ArtifactRef.review` |
 | **旧证据勾选已移除** | Inspector / store | ✅ 自评/测验/产出物/AI 追问 四项勾选与「按证据折算」整段删除；`Evidence` 字段保留仅为兼容旧数据 |
 | 掌握度合成规则 | `combineScores`（store） | ✅ AI 问答分与作品分取较小值；都没有才用手动值 |
+| **验证会话（v0.3）** | `src/ai/verify.ts` + `src/features/VerifyModal.tsx` + `applyVerification` | ✅ 现场出题+标准 → 写 Node 代码 → 本机运行 → AI 追问 → 逐条判定；通过 mastery≥4 点亮，未通过 ≤3 明天复验；历史存 `NodeState.verifications`。旧「AI 问答」入口已删 |
+| 验证草稿与回看 | `NodeState.verificationDraft` + `VerifyHistoryModal` | ✅ 题目/代码/回答/判定自动保存；未通过保持同一道题；历史可点「查看」回放作答；弹窗禁 X/Esc/遮罩，内滚动 |
+| **本机代码运行** | `electron/run-node.cjs` + `run:code` IPC | ✅ 临时目录 + 最小环境 + 15s 超时 + 输出截断；`%TEMP%` 不可写时回退应用数据目录；仅 Node，Rust 需先装 rustup |
 | 存储降级链 | `src/persist/repo.ts` | ✅ Electron 文件 → 浏览器 IndexedDB → **localStorage（持久化）** → 内存；界面左下角显示当前存储（`数据：本地文件 bluemap.json` 等） |
 | **Windows 打包** | `npm run package:win`（`scripts/pack.cjs` + `finish-package.cjs`） | ✅ 免安装包：`BlueMap.exe`（5KB 启动器）+ `BlueMapCore.exe`（Electron 本体）；启动器负责沙箱崩溃兜底；zip 约 125MB |\n| **双击闪退修复** | `electron/launcher.cs` | ✅ 打包后没有启动器加参数，Chromium 沙箱崩（`2147483651`）会闪退且崩在 JS 之前，应用内无法自救。改为外部启动器：先正常启动，2.5s 内退出则写 `sandbox-unsupported` 标记并带 `--no-sandbox` 重启 |\n| 持久化端到端验证 | `scripts/electron-persist.cjs` | ✅ Playwright 驱动真实 Electron：改掌握度 → 关闭 → 读 JSON → 重启 → 界面恢复，`PERSIST_OK`；`FAST=1` 模拟改完立刻关，同样通过 |
 | 关窗兜底 + 诊断 | `flushSaves()` / `store:info` / 命令面板「存储诊断」 | ✅ 关窗前主进程等渲染进程把防抖中的保存发完（≤600ms）；左下角显示「已保存 HH:mm:ss」；⌘K → 存储诊断 可看文件路径、写入次数、最近落盘时间、启动时文件状态 |
@@ -75,8 +80,8 @@
 
 **验证记录**
 
-- `npm test` → **107/107 通过**（领域 53 + AI 23 + store 集成 21 + 本地仓库 6 + localStorage 4）
-- `npm run test:e2e` → **11/11 通过**，26.2s（含 390×844 只读、跨蓝图关联、AI 拆解出子蓝图、父节点回跳、删除节点）
+- `npm test` → **117/117 通过**（新增验证会话解析 7 条 + store 验证 2 条）
+- `npm run test:e2e` → **16/16 通过**（含开始验证入口）
 - `npm run typecheck` → 通过（TS 7，零错误）
 - `npm run build` → 成功，exit 0，业务包 82KB / gzip 30KB
 - `docs/shot-stats.png` 复盘（含成就）、`docs/shot-timeline.png` 时间轴回放、`docs/shot-focus.png` 聚焦态

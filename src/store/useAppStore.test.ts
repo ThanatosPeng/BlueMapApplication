@@ -191,6 +191,80 @@ describe("掌握度来源：AI 问答 + 作品评估", () => {
     expect(useAppStore.getState().progress.nodes["emb-gpio"].mastery).toBe(2);
   });
 });
+describe("验证会话：判定结果决定掌握度", () => {
+  beforeEach(() => {
+    __setRepo(createMemoryRepo());
+  });
+
+  const record = (passed: boolean) => ({
+    id: "v-1",
+    at: Date.now(),
+    nodeId: "emb-gpio",
+    task: {
+      kind: "code" as const,
+      summary: "验证闭包",
+      criteria: ["写出可运行代码", "讲清楚为什么"],
+      task: "写一个计数器",
+    },
+    code: "function makeCounter(){}",
+    run: { ok: true, exitCode: 0, output: "ok" },
+    questions: [{ q: "为什么？", a: "因为闭包持有外层变量" }],
+    verdict: {
+      passed,
+      criteria: [
+        { text: "写出可运行代码", pass: passed, note: "" },
+        { text: "讲清楚为什么", pass: passed, note: "" },
+      ],
+      feedback: passed ? "通过" : "没讲清",
+      missing: passed ? "" : "回看作用域与闭包",
+    },
+  });
+
+  it("通过：掌握度至少 4 并点亮，写入验证历史", () => {
+    useAppStore.setState({
+      progress: { ...useAppStore.getState().progress, nodes: { ...useAppStore.getState().progress.nodes } },
+    });
+    useAppStore.getState().setMastery("emb-gpio", 0);
+    useAppStore.getState().applyVerification("emb-gpio", record(true));
+
+    const state = useAppStore.getState().progress.nodes["emb-gpio"];
+    expect(state.mastery).toBeGreaterThanOrEqual(4);
+    expect(state.litAt).toBeTruthy();
+    expect(state.verifications?.[0].id).toBe("v-1");
+    expect(state.dueAt).toBeGreaterThan(Date.now());
+  });
+
+  it("未通过：掌握度最多 3，并排进明天的复验", () => {
+    useAppStore.getState().setMastery("emb-gpio", 4);
+    useAppStore.getState().applyVerification("emb-gpio", record(false));
+
+    const state = useAppStore.getState().progress.nodes["emb-gpio"];
+    expect(state.mastery).toBeLessThanOrEqual(3);
+    expect(state.verifications?.[0].verdict.passed).toBe(false);
+    expect(state.dueAt).toBeGreaterThan(Date.now());
+    expect(state.dueAt).toBeLessThan(Date.now() + 2 * 86400000);
+  });
+
+  it("验证草稿可以保存、读回、清空（题目和作答不丢）", () => {
+    const draft = {
+      task: {
+        kind: "code" as const,
+        summary: "验证闭包",
+        criteria: ["写出可运行代码"],
+        task: "写一个计数器",
+      },
+      code: "function makeCounter(){}",
+      updatedAt: Date.now(),
+    };
+    useAppStore.getState().setVerificationDraft("emb-gpio", draft);
+    expect(useAppStore.getState().progress.nodes["emb-gpio"].verificationDraft?.code).toBe(
+      "function makeCounter(){}",
+    );
+
+    useAppStore.getState().setVerificationDraft("emb-gpio", null);
+    expect(useAppStore.getState().progress.nodes["emb-gpio"].verificationDraft).toBeUndefined();
+  });
+});
 describe("store · AI expand", () => {
   beforeEach(() => {
     __setRepo(createMemoryRepo());

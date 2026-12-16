@@ -484,3 +484,11 @@ body {
 .bm-tabs::-webkit-scrollbar {
   display: none;
 }
+/* 验证弹窗：内容再长也只在弹窗内部滚动，外层遮罩/主窗口不出现滚动条 */
+.ant-modal-wrap:has(.verify-modal) {
+  overflow: hidden;
+}
+
+.verify-modal .ant-modal-body {
+  overscroll-behavior: contain;
+}

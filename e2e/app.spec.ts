@@ -268,7 +268,7 @@ test("重新打开应用后，容器节点仍按子蓝图显示（回归）", as
     page.locator('.react-flow__node[data-id="emb-rtos"] .bm-node'),
   ).toContainText("子蓝图 · 0/3 完成");
 });
-test("普通节点：证据勾选已被 AI 两层判断取代", async ({ page }) => {
+test("普通节点：证据勾选已被验证入口取代", async ({ page }) => {
   await node(page, "emb-gpio").click();
   const drawer = page.locator(".ant-drawer").first();
   await expect(drawer.getByText("掌握度", { exact: true })).toBeVisible();
@@ -276,9 +276,44 @@ test("普通节点：证据勾选已被 AI 两层判断取代", async ({ page })
   await expect(drawer.getByText("证据", { exact: true })).toHaveCount(0);
   await expect(drawer.getByText("自评", { exact: true })).toHaveCount(0);
   await expect(drawer.getByText("测验", { exact: true })).toHaveCount(0);
-  // 换成两个入口
-  await expect(drawer.getByRole("button", { name: "AI 问答" })).toBeVisible();
+  // 旧的三题问答按钮也没了，换成「开始验证」
+  await expect(drawer.getByRole("button", { name: "AI 问答" })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "开始验证" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "关联作品 / 仓库" })).toBeVisible();
+});
+test("开始验证：没配 Key 时给出提示而不是静默失败", async ({ page }) => {
+  await node(page, "emb-gpio").click();
+  const drawer = page.locator(".ant-drawer").first();
+  await drawer.getByRole("button", { name: "开始验证" }).click();
+
+  const modal = page.locator(".ant-modal").last();
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText("验证：");
+  await expect(modal).toContainText("DeepSeek Key");
+});
+test("验证弹窗：Esc / 点击外部 / X 都不会意外关闭", async ({ page }) => {
+  await node(page, "emb-gpio").click();
+  const drawer = page.locator(".ant-drawer").first();
+  await drawer.getByRole("button", { name: "开始验证" }).click();
+
+  const modal = page.locator(".ant-modal").last();
+  await expect(modal).toBeVisible();
+  // 没有右上角 X
+  await expect(modal.locator(".ant-modal-close")).toHaveCount(0);
+
+  // Esc 不应该关掉弹窗，也不应该把抽屉关掉连带卸载弹窗
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await expect(modal).toBeVisible();
+
+  // 点遮罩（弹窗外）也不关
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(300);
+  await expect(modal).toBeVisible();
+
+  // 明确点「关闭」才关
+  await modal.getByRole("button", { name: "关闭" }).click();
+  await expect(modal).toBeHidden();
 });
 test("窄窗口下顶栏不会把控件挤成竖排（回归）", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });

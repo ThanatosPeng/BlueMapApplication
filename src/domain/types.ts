@@ -79,6 +79,78 @@ export interface AIQuizResult {
   qa: { q: string; a: string }[];
 }
 
+/** 验证会话：AI 现场出题 + 验收标准；用户交产出，AI 判定 */
+export type VerifyKind = "code" | "theory";
+
+export interface VerificationTask {
+  kind: VerifyKind;
+  /** 这一关在验什么，一句话 */
+  summary: string;
+  /** 2-4 条可判标准 */
+  criteria: string[];
+  /** 实战题 */
+  task: string;
+  /** 起始代码（可选） */
+  starter?: string;
+  language?: "node";
+}
+
+export interface VerificationQuestion {
+  q: string;
+  a: string;
+}
+
+export interface CriterionVerdict {
+  text: string;
+  pass: boolean;
+  note: string;
+}
+
+export interface VerificationVerdict {
+  passed: boolean;
+  criteria: CriterionVerdict[];
+  feedback: string;
+  /** 没过时：缺什么、该回看哪段 */
+  missing: string;
+}
+
+export interface RunResult {
+  ok: boolean;
+  exitCode: number | null;
+  output: string;
+  timedOut?: boolean;
+}
+
+export interface VerificationRecord {
+  id: string;
+  at: number;
+  nodeId: string;
+  task: VerificationTask;
+  /** 代码节点的提交代码 */
+  code?: string;
+  /** 理论节点的口头回答 */
+  answer?: string;
+  run?: RunResult | null;
+  questions: VerificationQuestion[];
+  verdict: VerificationVerdict;
+}
+
+/**
+ * 验证草稿：AI 生成的题目 + 学习者还没提交（或没通过）的作答。
+ * 存在 NodeState 里，跟进度一起被自动保存；通过验证后清空。
+ */
+export interface VerificationDraft {
+  task: VerificationTask;
+  code?: string;
+  answer?: string;
+  run?: RunResult | null;
+  questions?: string[];
+  answers?: string[];
+  /** 上次判定（未通过时保留；重试按同一道题继续） */
+  lastVerdict?: VerificationVerdict | null;
+  updatedAt: number;
+}
+
 export interface NodeState {
   /** 0 未知 / 1 接触 / 2 理解 / 3 应用 / 4 迁移 / 5 教学 */
   mastery: number;
@@ -92,6 +164,10 @@ export interface NodeState {
   autoCompleted?: boolean;
   artifacts?: ArtifactRef[];
   aiQuiz?: AIQuizResult | null;
+  /** 验证历史（新的在前） */
+  verifications?: VerificationRecord[];
+  /** 未完成 / 未通过的验证草稿（题目、代码、回答都会保留） */
+  verificationDraft?: VerificationDraft | null;
 }
 
 export interface ProgressDoc {

@@ -18,7 +18,9 @@ import { STATE_COLOR, STATE_LABEL, TYPE_COLOR, TYPE_LABEL } from "../ui/theme";
 import { useIsNarrow } from "../ui/useIsNarrow";
 import { linksForNode } from "../domain/links";
 import { childLinkForNode } from "../domain/childProgress";
-import { QuizModal } from "./QuizModal";
+import { VerifyModal } from "./VerifyModal";
+import { VerifyHistoryModal } from "./VerifyHistoryModal";
+import type { VerificationRecord } from "../domain/types";
 import { ArtifactModal } from "./ArtifactModal";
 import { CrossLinkModal } from "./CrossLinkModal";
 
@@ -42,7 +44,8 @@ export function Inspector() {
   const removeLink = useAppStore((s) => s.removeLink);
   const deleteNode = useAppStore((s) => s.deleteNode);
   const children = useAppStore((s) => s.children);
-  const startQuiz = useAppStore((s) => s.startQuiz);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [historyView, setHistoryView] = useState<VerificationRecord | null>(null);
   const [artifactOpen, setArtifactOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
 
@@ -70,6 +73,9 @@ export function Inspector() {
   return (
     <Drawer
       open
+      // 验证弹窗打开时，抽屉也不允许被 Esc / 遮罩关掉 —— 否则弹窗会跟着被卸载
+      maskClosable={!verifyOpen}
+      keyboard={!verifyOpen}
       styles={{
         wrapper: {
           top: 60,
@@ -258,8 +264,8 @@ export function Inspector() {
       {!childSummary ? (
         <>
           <Space size={8} style={{ marginTop: 12, marginBottom: 4 }} wrap>
-            <Button size="small" onClick={() => void startQuiz(node.id)}>
-              AI 问答
+            <Button size="small" type="primary" onClick={() => setVerifyOpen(true)}>
+              开始验证
             </Button>
             <Button size="small" onClick={() => setArtifactOpen(true)}>
               关联作品 / 仓库
@@ -304,30 +310,35 @@ export function Inspector() {
             </div>
           ) : null}
 
-          {nodeState?.aiQuiz ? (
-            <div style={{ marginTop: 10, fontSize: 11.5, color: "#a9bbd4" }}>
-              <div>
-                AI 问答 {nodeState.aiQuiz.score}/5 · {nodeState.aiQuiz.summary}
-              </div>
-              <details style={{ marginTop: 4 }}>
-                <summary style={{ cursor: "pointer", fontSize: 10.5, color: "#7d90ab" }}>
-                  查看问答记录（{nodeState.aiQuiz.qa.length} 题，本地已保存）
-                </summary>
-                {nodeState.aiQuiz.qa.map((item, index) => (
-                  <div key={index} style={{ marginTop: 6, fontSize: 11 }}>
-                    <div style={{ color: "#c7d4e6" }}>
-                      Q{index + 1}. {item.q}
-                    </div>
-                    <div style={{ color: "#7d90ab" }}>A: {item.a || "（未作答）"}</div>
-                  </div>
-                ))}
-              </details>
+          {(nodeState?.verifications ?? []).length > 0 ? (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 11, color: "#7d90ab", marginBottom: 4 }}>验证历史</div>
+              {(nodeState?.verifications ?? []).slice(0, 5).map((item) => (
+                <div
+                  key={item.id}
+                  style={{ display: "flex", gap: 8, fontSize: 11.5, padding: "3px 0", alignItems: "center" }}
+                >
+                  <span style={{ color: item.verdict.passed ? "#6ee7b7" : "#fda4af" }}>
+                    {item.verdict.passed ? "通过" : "未通过"}
+                  </span>
+                  <span style={{ color: "#7d90ab" }}>
+                    {item.task.kind === "code" ? "代码" : "理论"}
+                  </span>
+                  <span style={{ color: "#7d90ab", fontSize: 10.5 }}>
+                    {new Date(item.at).toLocaleString("zh-CN", { hour12: false })}
+                  </span>
+                  <Button size="small" type="text" onClick={() => setHistoryView(item)}>
+                    查看
+                  </Button>
+                </div>
+              ))}
             </div>
           ) : null}
         </>
       ) : null}
 
-      <QuizModal />
+      <VerifyModal open={verifyOpen} node={node} onClose={() => setVerifyOpen(false)} />
+      <VerifyHistoryModal record={historyView} onClose={() => setHistoryView(null)} />
       <ArtifactModal nodeId={node.id} open={artifactOpen} onClose={() => setArtifactOpen(false)} />
       <div style={{ marginTop: 20, marginBottom: 8, fontSize: 10.5, letterSpacing: 1, color: "#7d90ab" }}>
         跨蓝图关联

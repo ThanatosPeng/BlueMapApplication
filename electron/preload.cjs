@@ -10,6 +10,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("bluemap", {
   platform: process.platform,
   aiRequest: (payload) => ipcRenderer.invoke("ai:request", payload),
+  /** 验证会话：在本机临时目录里运行学习者提交的 Node.js 代码 */
+  runCode: (payload) => ipcRenderer.invoke("run:code", payload),
   store: {
     load: () => ipcRenderer.invoke("store:load"),
     write: (kind, id, value) => ipcRenderer.invoke("store:write", kind, id, value),

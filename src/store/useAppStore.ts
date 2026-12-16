@@ -32,7 +32,7 @@ import { buildGradePrompt, buildQuizPrompt, parseGrade, parseQuiz } from "../ai/
 import { timelineRange } from "../domain/timeline";
 import { summarizeChild, type ChildSummary } from "../domain/childProgress";
 import { makeLinkId, validateLink, type CrossLink } from "../domain/links";
-import type { AIQuizResult, ArtifactRef } from "../domain/types";
+import type { AIQuizResult, ArtifactRef, VerificationDraft, VerificationRecord } from "../domain/types";
 import { buildArtifactPrompt, parseArtifactReview } from "../ai/artifactReview";
 
 /**
@@ -105,6 +105,10 @@ export interface AppState {
   reviewArtifact: (nodeId: string, index: number) => Promise<void>;
   removeArtifact: (nodeId: string, index: number) => void;
   applyQuiz: (nodeId: string, result: AIQuizResult) => void;
+  /** 验证会话判定完成：写入历史、决定掌握度与复验时间 */
+  applyVerification: (nodeId: string, record: VerificationRecord) => void;
+  /** 保存 / 清空未完成验证的草稿（题目、代码、回答） */
+  setVerificationDraft: (nodeId: string, draft: VerificationDraft | null) => void;
   refreshChildren: () => Promise<void>;
   artifactBusy: string | null;
   artifactError: string | null;
@@ -413,6 +417,32 @@ export const useAppStore = create<AppState>()(
       },
 
       cancelQuiz: () => set({ quiz: null }),
+
+      applyVerification: (nodeId, record) =>
+        set((s) => {
+          const state = ensureNodeState(s.progress, nodeId);
+          const history = state.verifications ?? [];
+          state.verifications = [record, ...history].slice(0, 20);
+
+          if (record.verdict.passed) {
+            state.mastery = Math.max(state.mastery, 4);
+            state.autoCompleted = false;
+            if (!state.litAt) state.litAt = Date.now();
+            Object.assign(state, scheduleAfterLight(state, Date.now()));
+          } else {
+            // 没通过就不算会：掌握度最多 3，明天进复习/复验队列
+            state.mastery = Math.min(state.mastery, 3);
+            state.intervalDays = 1;
+            state.dueAt = Date.now() + 86400000;
+          }
+        }),
+
+      setVerificationDraft: (nodeId, draft) =>
+        set((s) => {
+          const state = ensureNodeState(s.progress, nodeId);
+          if (draft) state.verificationDraft = draft;
+          else delete state.verificationDraft;
+        }),
       reviewArtifact: async (nodeId, index) => {
         const { doc, ai, progress } = get();
         const node = doc?.nodes.find((n) => n.id === nodeId);
